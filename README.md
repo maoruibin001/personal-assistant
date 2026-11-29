@@ -2,30 +2,30 @@
 
 An English-language dispatcher core for personal assistants. It answers simple messages locally, uses a host-supplied model for other turns, and returns proposals for delegation or follow-up. It supports optional delivery evidence and source-checked proposals for the assistant's own views.
 
-## Run locally
+## Choose an entry point
 
-Requires Node.js 22 or later.
+- **`npm start`** runs the default ForgeaX CLI SDK in async mode for model-backed turns. It requests `gpt-6.1-terra` with `reasoning_effort=none`.
+- **`inboundAnswer`** is the library entry point for a caller-supplied model adapter. It works with a clean install and does not load ForgeaX CLI.
 
-```sh
-npm ci
-npm test
-```
+Both entry points need Node.js 22 or later. Run `npm ci`, then `npm run build`.
 
 ## Start with ForgeaX CLI and Terra
 
-The startup command uses the ForgeaX CLI SDK in async mode for model-backed turns. It requests gpt-6.1-terra with reasoning effort set to none. Simple greetings and connectivity checks can be answered locally.
+Before starting, obtain all three prerequisites:
 
-1. Build with `npm run build`.
-2. Make a trusted ForgeaX CLI 0.1.18 SDK build with async and OpenAI-compatible fetcher support available. The default loader imports `@forgeax/cli` from the current project, or uses the built ESM entry at the absolute path in `DISPATCHER_FORGEAX_MODULE`. This exact compatible build is not currently available on the public npm registry. Obtain it through an authorized ForgeaX distribution.
-3. Set `DISPATCHER_OPENAI_BASE_URL` and `DISPATCHER_OPENAI_API_KEY` through your environment or secret manager. The OpenAI-compatible provider must offer gpt-6.1-terra. Model-backed requests use your provider account and may incur charges.
+1. A ForgeaX CLI SDK 0.1.18 build that provides async sessions and OpenAI-compatible fetcher support. Obtain it through an authorized ForgeaX distribution. Public npm does not publish this version. Use the absolute path to the built ESM entry for `DISPATCHER_FORGEAX_MODULE`, or install the authorized SDK in this project so it resolves as `@forgeax/cli`.
+2. The HTTPS base URL of an OpenAI-compatible service that offers `gpt-6.1-terra`. Set it as `DISPATCHER_OPENAI_BASE_URL`. The runtime appends `/chat/completions` to the API base. Plain HTTP is available for loopback tests.
+3. An authorized service credential supplied as `DISPATCHER_OPENAI_API_KEY` by the process environment or a secret manager.
+
+With those variables supplied by the host, run:
 
 ```sh
-printf '%s\\n' '{"version":1,"test":false,"message":"Ask the review agent to check the draft.","context":[],"facts":{"followupPipeline":{"enabled":true}}}' | npm start --silent
+printf '%s\n' '{"version":1,"test":false,"message":"Ask the review agent to check the draft.","context":[],"facts":{"followupPipeline":{"enabled":true}}}' | npm start --silent
 ```
 
-Standard output contains the dispatcher result as JSON. Provider and SDK configuration errors exit with a nonzero status. The dispatcher does not switch providers or models on failure. Each invocation handles one input and keeps session history in memory. The host supplies any approved context from earlier messages and decides whether to execute a proposed follow-up. The `test` input flag is metadata and does not suppress model requests.
+Standard output is one JSON result. A result containing `followup` is a proposal. The host validates the target, authorizes the action and handles delivery. Simple greetings and connectivity checks can be answered locally. Provider or SDK errors exit nonzero. The `test` input flag is metadata and does not suppress model requests.
 
-Set `TEST_FORGEAX_MODULE` to the compatible SDK entry when running `npm test` to include the startup integration test against a local HTTP fixture. It verifies the actual SDK, async mode, model request, and structured result without requiring a paid model call.
+Each CLI invocation handles one input and keeps its history in memory. The host supplies approved context from earlier messages. Run `npm test` for the clean-install suite. To include the actual ForgeaX SDK with the local HTTP fixture, run `TEST_FORGEAX_MODULE=/absolute/path/to/sdk/dist/index.js npm test`. The fixture exercises the startup adapter and structured proposal without a Terra service or a provider credential. See the [release verification notes](docs/releases/dispatcher-v0.1.0.md) for coverage.
 
 ## Integrate with a host
 
